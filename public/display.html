@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Live Booking</title>
+<style>
+  :root {
+    --bg-1: #0f172a;
+    --bg-2: #1e1b4b;
+    --card: rgba(255, 255, 255, 0.06);
+    --card-border: rgba(255, 255, 255, 0.12);
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --accent: #22d3ee;
+    --confirmed: #34d399;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(circle at 20% 20%, var(--bg-2), var(--bg-1) 60%);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+    color: var(--text);
+    padding: 32px;
+  }
+  .wrap { width: 100%; max-width: 640px; }
+  .status-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 18px;
+    color: var(--muted);
+    font-size: 15px;
+    letter-spacing: 0.02em;
+  }
+  .dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--muted);
+  }
+  .dot.live { background: var(--accent); box-shadow: 0 0 0 0 rgba(34, 211, 238, 0.6); animation: pulse 1.6s infinite; }
+  .dot.confirmed { background: var(--confirmed); animation: none; }
+  @keyframes pulse {
+    0% { box-shadow: 0 0 0 0 rgba(34, 211, 238, 0.55); }
+    70% { box-shadow: 0 0 0 10px rgba(34, 211, 238, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(34, 211, 238, 0); }
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--card-border);
+    border-radius: 20px;
+    padding: 36px 40px;
+    backdrop-filter: blur(12px);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+  }
+  .card h1 {
+    margin: 0 0 4px;
+    font-size: 22px;
+    font-weight: 600;
+  }
+  .card .sub {
+    margin: 0 0 28px;
+    color: var(--muted);
+    font-size: 14px;
+  }
+  .field {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 20px;
+    padding: 16px 0;
+    border-top: 1px solid var(--card-border);
+    opacity: 0;
+    transform: translateY(6px);
+    transition: opacity 0.4s ease, transform 0.4s ease;
+  }
+  .field:first-of-type { border-top: none; }
+  .field.filled { opacity: 1; transform: translateY(0); }
+  .field .label {
+    color: var(--muted);
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    white-space: nowrap;
+  }
+  .field .value {
+    font-size: 18px;
+    font-weight: 500;
+    text-align: right;
+  }
+  .field .value.empty { color: var(--muted); font-weight: 400; font-style: italic; }
+  .badge {
+    display: none;
+    margin-top: 26px;
+    padding: 12px 18px;
+    border-radius: 12px;
+    background: rgba(52, 211, 153, 0.12);
+    border: 1px solid rgba(52, 211, 153, 0.35);
+    color: var(--confirmed);
+    font-weight: 600;
+    font-size: 15px;
+    text-align: center;
+  }
+  .badge.show { display: block; }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="status-row">
+      <span class="dot" id="statusDot"></span>
+      <span id="statusText">Waiting for a call…</span>
+    </div>
+    <div class="card">
+      <h1>New Booking</h1>
+      <p class="sub">Captured live from the call</p>
+
+      <div class="field" data-field="name">
+        <span class="label">Name</span>
+        <span class="value empty">—</span>
+      </div>
+      <div class="field" data-field="phone">
+        <span class="label">Phone</span>
+        <span class="value empty">—</span>
+      </div>
+      <div class="field" data-field="subject">
+        <span class="label">Subject</span>
+        <span class="value empty">—</span>
+      </div>
+      <div class="field" data-field="preferredTime">
+        <span class="label">Preferred time</span>
+        <span class="value empty">—</span>
+      </div>
+      <div class="field" data-field="notes">
+        <span class="label">Notes</span>
+        <span class="value empty">—</span>
+      </div>
+
+      <div class="badge" id="confirmedBadge">✓ Booking confirmed</div>
+    </div>
+  </div>
+
+  <script>
+    const fields = document.querySelectorAll(".field");
+    const statusDot = document.getElementById("statusDot");
+    const statusText = document.getElementById("statusText");
+    const confirmedBadge = document.getElementById("confirmedBadge");
+
+    function render(booking) {
+      fields.forEach((el) => {
+        const key = el.dataset.field;
+        const valueEl = el.querySelector(".value");
+        const value = booking[key];
+        if (value) {
+          valueEl.textContent = value;
+          valueEl.classList.remove("empty");
+          el.classList.add("filled");
+        } else {
+          valueEl.textContent = "—";
+          valueEl.classList.add("empty");
+        }
+      });
+
+      if (booking.confirmed) {
+        confirmedBadge.classList.add("show");
+        statusDot.className = "dot confirmed";
+        statusText.textContent = booking.callEnded ? "Call ended — booking confirmed" : "Booking confirmed";
+      } else if (booking.callEnded) {
+        statusDot.className = "dot";
+        statusText.textContent = "Call ended";
+      } else {
+        confirmedBadge.classList.remove("show");
+        statusDot.className = "dot live";
+        statusText.textContent = "Call in progress…";
+      }
+    }
+
+    function connect() {
+      const proto = location.protocol === "https:" ? "wss" : "ws";
+      const ws = new WebSocket(`${proto}://${location.host}/display-ws`);
+
+      ws.addEventListener("message", (event) => {
+        const msg = JSON.parse(event.data);
+        if (msg.type === "booking_update") render(msg.booking);
+      });
+
+      ws.addEventListener("close", () => setTimeout(connect, 1500));
+      ws.addEventListener("error", () => ws.close());
+    }
+
+    connect();
+  </script>
+</body>
+</html>
